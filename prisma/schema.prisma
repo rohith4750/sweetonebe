@@ -1,0 +1,153 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Users {
+  user_id      Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  password     String
+  role         String   // super_admin, kitchen_admin, transport_admin, branch_admin, user
+  branch_id    Int?
+  status       String   @default("active")
+  created_at   DateTime @default(now())
+  Branches     Branches? @relation(fields: [branch_id], references: [branch_id])
+  ProductionLog ProductionLog[]
+  DistributionLog DistributionLog[]
+  Orders       Orders[]
+}
+
+model Branches {
+  branch_id    Int      @id @default(autoincrement())
+  name         String
+  address      String
+  phone        String?
+  email        string?
+  created_at   DateTime @default(now())
+  Users        Users[]
+  BranchStock  BranchSweetsStock[]
+  Orders       Orders[]
+  DistributionLog DistributionLog[]
+  ReturnsLog   ReturnsLog[]
+}
+
+model RawMaterials {
+  material_id   Int      @id @default(autoincrement())
+  name          String
+  unit          String
+  current_stock Float
+  reorder_level Float
+  price_per_unit Float
+  last_updated  DateTime @default(now())
+  Recipes       Recipes[]
+}
+
+model FinishedGoods {
+  sweet_id      Int      @id @default(autoincrement())
+  name          String
+  unit_price    Float
+  current_stock Float
+  reorder_level Float
+  last_updated  DateTime @default(now())
+  Recipes       Recipes[]
+  ProductionLog ProductionLog[]
+  DistributionLog DistributionLog[]
+  BranchSweetsStock BranchSweetsStock[]
+  OrderItems    OrderItems[]
+  ReturnsLog    ReturnsLog[]
+}
+
+model Recipes {
+  recipe_id         Int      @id @default(autoincrement())
+  sweet_id          Int
+  material_id       Int
+  quantity_required Float
+  FinishedGoods     FinishedGoods @relation(fields: [sweet_id], references: [sweet_id])
+  RawMaterials      RawMaterials  @relation(fields: [material_id], references: [material_id])
+
+  @@unique([sweet_id, material_id])
+}
+
+model ProductionLog {
+  production_id     Int      @id @default(autoincrement())
+  sweet_id          Int
+  quantity_produced Float
+  production_date   DateTime
+  created_by        Int
+  wastage           Float?
+  FinishedGoods     FinishedGoods @relation(fields: [sweet_id], references: [sweet_id])
+  Users             Users         @relation(fields: [created_by], references: [user_id])
+}
+
+model DistributionLog {
+  distribution_id Int      @id @default(autoincrement())
+  sweet_id        Int
+  to_branch       Int
+  quantity_sent   Float
+  date            DateTime
+  distributed_by  Int
+  status          String   @default("pending") // pending, approved, rejected
+  approved_by     Int?
+  approved_at     DateTime?
+  Branches        Branches        @relation(fields: [to_branch], references: [branch_id])
+  Users           Users           @relation(fields: [distributed_by], references: [user_id])
+  FinishedGoods   FinishedGoods   @relation(fields: [sweet_id], references: [sweet_id])
+}
+
+model BranchSweetsStock {
+  id            Int      @id @default(autoincrement())
+  branch_id     Int
+  sweet_id      Int
+  current_stock Float
+  last_updated  DateTime @default(now())
+  Branches      Branches @relation(fields: [branch_id], references: [branch_id])
+  FinishedGoods FinishedGoods @relation(fields: [sweet_id], references: [sweet_id])
+
+  @@unique([branch_id, sweet_id])
+}
+
+model Orders {
+  order_id     Int      @id @default(autoincrement())
+  branch_id    Int
+  customer_name String
+  customer_phone String?
+  customer_location String?
+  status       String
+  total_amount Float
+  created_by   Int
+  created_at   DateTime @default(now())
+  Branches     Branches @relation(fields: [branch_id], references: [branch_id])
+  Users        Users    @relation(fields: [created_by], references: [user_id])
+  OrderItems   OrderItems[]
+}
+
+model OrderItems {
+  item_id    Int      @id @default(autoincrement())
+  order_id   Int
+  sweet_id   Int
+  quantity   Float
+  unit_price Float
+  total      Float
+  Orders     Orders     @relation(fields: [order_id], references: [order_id])
+  FinishedGoods FinishedGoods @relation(fields: [sweet_id], references: [sweet_id])
+}
+
+model ReturnsLog {
+  return_id  Int      @id @default(autoincrement())
+  branch_id  Int
+  sweet_id   Int
+  quantity   Float
+  reason     String
+  date       DateTime
+  Branches   Branches   @relation(fields: [branch_id], references: [branch_id])
+  FinishedGoods FinishedGoods @relation(fields: [sweet_id], references: [sweet_id])
+}
+
